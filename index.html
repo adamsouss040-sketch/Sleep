@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="نوم"/>
+<meta name="theme-color" content="#06101c"/>
+<link rel="manifest" href="manifest.json"/>
+<title>نوم · Sleep Planner</title>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  :root{
+    --bg:#06101c; --bg2:#0a1628; --bg3:#0f1e38;
+    --border:#1e293b; --border2:#263548;
+    --text:#e2e8f0; --muted:#64748b; --dim:#334155;
+    --purple:#a78bfa; --purple-d:#7c3aed; --purple-b:#2e1065;
+    --gold:#fbbf24; --orange:#fb923c; --pink:#f472b6; --blue:#60a5fa;
+    --green:#4ade80; --teal:#34d399;
+    --sleep:#1e3a5f; --study:#14532d; --school:#134e30; --quran:#3b1f6e;
+    --font:'Amiri',serif; --mono:'DM Mono',monospace;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bot: env(safe-area-inset-bottom, 0px);
+  }
+  html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--font)}
+  #root{height:100%;display:flex;flex-direction:column;max-width:480px;margin:0 auto;position:relative}
+
+  /* Stars */
+  #stars{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+  .star{position:absolute;border-radius:50%;background:#fff;animation:twinkle var(--d,3s) ease-in-out infinite alternate}
+  @keyframes twinkle{from{opacity:.04}to{opacity:.4}}
+
+  /* Layout */
+  #header{padding:calc(var(--safe-top) + 14px) 18px 12px;border-bottom:1px solid #ffffff0d;position:relative;z-index:2;flex-shrink:0}
+  #daypicker{padding:8px 14px;background:var(--bg2);border-bottom:1px solid var(--border);flex-shrink:0;position:relative;z-index:2}
+  #daypicker-scroll{display:flex;gap:4px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+  #daypicker-scroll::-webkit-scrollbar{display:none}
+  .day-btn{min-width:28px;height:28px;border-radius:6px;border:none;background:var(--bg3);color:var(--muted);font-size:11px;cursor:pointer;font-family:var(--font);flex-shrink:0;transition:all .15s}
+  .day-btn.active{background:var(--purple-d);color:#fff;font-weight:700}
+  #tabs{display:flex;border-bottom:1px solid #ffffff0d;background:var(--bg);position:sticky;top:0;z-index:10;flex-shrink:0}
+  .tab{flex:1;padding:10px 2px;border:none;background:transparent;color:var(--muted);font-size:10px;font-family:var(--font);cursor:pointer;border-bottom:2px solid transparent;display:flex;flex-direction:column;align-items:center;gap:2px;transition:all .15s;letter-spacing:.02em}
+  .tab.active{color:var(--purple);border-bottom-color:var(--purple)}
+  .tab-icon{font-size:14px}
+  #content{flex:1;overflow-y:auto;overflow-x:hidden;position:relative;z-index:1;padding:14px 14px calc(var(--safe-bot) + 100px)}
+  #content::-webkit-scrollbar{width:3px}
+  #content::-webkit-scrollbar-thumb{background:var(--border2)}
+  #footer{padding:10px 14px calc(var(--safe-bot) + 10px);background:linear-gradient(0deg,var(--bg) 60%,transparent);position:absolute;bottom:0;left:0;right:0;z-index:5;pointer-events:none}
+  .footer-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;pointer-events:all}
+  .footer-stat{text-align:center;background:var(--bg2);border-radius:10px;padding:7px 4px;border:1px solid var(--border)}
+  .footer-stat .fs-label{font-size:9px;color:var(--muted);margin-bottom:2px;font-family:var(--mono)}
+  .footer-stat .fs-value{font-size:13px;font-weight:700;font-family:var(--mono)}
+
+  /* Cards */
+  .card{background:var(--bg2);border-radius:13px;padding:14px;border:1px solid var(--border);margin-bottom:10px}
+  .card-title{font-size:13px;font-weight:700;margin-bottom:12px}
+  .section-label{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.09em;margin-bottom:6px;font-family:var(--mono)}
+
+  /* Summary cards */
+  .stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:12px}
+  .stat-card{background:var(--bg2);border-radius:12px;padding:11px 8px;text-align:center}
+  .stat-card .sv{font-size:17px;font-weight:700;line-height:1.1;font-family:var(--mono)}
+  .stat-card .sl{font-size:9px;color:var(--muted);margin-bottom:3px;font-family:var(--mono)}
+  .stat-card .ss{font-size:9px;color:var(--dim);margin-top:2px}
+
+  /* Timeline blocks */
+  .block-row{display:flex;align-items:center;gap:9px;background:var(--bg2);border-radius:9px;padding:9px 12px;border-left:3px solid var(--border2);margin-bottom:5px}
+  .block-icon{font-size:14px;min-width:18px;text-align:center}
+  .block-info{flex:1;min-width:0}
+  .block-label{font-size:13px;font-weight:600;color:var(--text);display:flex;align-items:center;gap:5px}
+  .block-sub{font-size:10px;color:var(--muted);font-family:var(--mono);margin-top:1px}
+  .block-dur{font-size:10px;color:var(--dim);flex-shrink:0;font-family:var(--mono)}
+  .badge{font-size:8px;color:var(--muted);font-weight:400;background:var(--bg3);padding:1px 5px;border-radius:10px}
+
+  /* 24h bar */
+  .timebar{height:16px;border-radius:5px;overflow:hidden;display:flex;gap:1px;margin-bottom:4px}
+  .timebar-seg{flex:1}
+  .timebar-labels{display:flex;justify-content:space-between;font-size:9px;color:var(--dim);margin-bottom:6px;font-family:var(--mono)}
+  .legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .legend-item{display:flex;align-items:center;gap:3px;font-size:9px;color:var(--muted)}
+  .legend-dot{width:8px;height:8px;border-radius:2px}
+
+  /* Sleep breakdown */
+  .sleep-row{display:flex;justify-content:space-between;align-items:center;padding:4px 0}
+  .sleep-row-label{font-size:12px;color:#94a3b8}
+  .sleep-row-val{font-size:12px;font-weight:600;color:#c7d2fe;font-family:var(--mono)}
+  .sleep-divider{border:none;border-top:1px solid var(--border);margin:5px 0}
+
+  /* Study progress */
+  .progress-bar{height:8px;background:var(--bg3);border-radius:4px;overflow:hidden;margin-top:5px}
+  .progress-fill{height:100%;border-radius:4px;transition:width .3s}
+
+  /* Eating blocks */
+  .meal-block{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg3);border-radius:10px;margin-bottom:7px;border:1px solid var(--border2)}
+  .meal-time{font-family:var(--mono);font-size:13px;font-weight:600;color:var(--text);min-width:70px}
+  .meal-name{font-size:12px;color:var(--muted);flex:1}
+  .meal-del{background:none;border:none;color:var(--dim);font-size:16px;cursor:pointer;padding:0 4px}
+  .meal-del:hover{color:#f87171}
+
+  /* Form inputs */
+  .input-group{margin-bottom:10px}
+  .input-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:4px;display:block;font-family:var(--mono)}
+  input[type=time],input[type=text],select{width:100%;padding:8px 10px;border-radius:8px;background:var(--bg3);border:1px solid var(--border2);color:var(--text);font-size:13px;font-family:var(--font);outline:none;-webkit-appearance:none}
+  input[type=range]{width:100%;accent-color:var(--purple-d)}
+  .row-2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .row-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+
+  /* Toggle */
+  .toggle{width:36px;height:20px;border-radius:10px;position:relative;cursor:pointer;transition:background .2s;flex-shrink:0}
+  .toggle-knob{position:absolute;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 3px #0004}
+
+  /* Prayer chip */
+  .prayer-chip{padding:5px 11px;border-radius:20px;font-size:11px;font-family:var(--font);cursor:pointer;border:1px solid var(--border2);background:transparent;color:var(--muted);transition:all .15s}
+  .prayer-chip.active{font-weight:700}
+
+  /* Warning */
+  .warning{font-size:11px;color:#fca5a5;background:#450a0a33;border-radius:8px;padding:7px 10px;margin-bottom:6px;line-height:1.5}
+
+  /* Install banner */
+  #install-banner{display:none;align-items:center;gap:10px;padding:10px 14px;background:linear-gradient(135deg,#2e1065,#1e3a5f);border-bottom:1px solid var(--purple-d);font-size:12px;color:#c4b5fd;flex-shrink:0}
+  #install-banner.show{display:flex}
+  #install-btn{margin-left:auto;padding:6px 14px;border-radius:20px;border:1px solid var(--purple);background:var(--purple-b);color:var(--purple);font-size:11px;font-family:var(--font);cursor:pointer;white-space:nowrap;flex-shrink:0}
+
+  /* Fasting mode banner */
+  .fasting-banner{display:flex;align-items:center;gap:10px;padding:10px 12px;background:linear-gradient(135deg,#1c1005,#0f1a05);border:1px solid #854d0e55;border-radius:10px;margin-bottom:10px}
+
+  /* Study timer */
+  .study-timer{text-align:center;padding:16px;background:var(--bg2);border-radius:12px;border:1px solid var(--study);margin-bottom:10px}
+  .timer-display{font-size:42px;font-weight:700;font-family:var(--mono);color:var(--teal);letter-spacing:.05em;line-height:1}
+  .timer-sub{font-size:11px;color:var(--muted);margin-top:4px}
+  .timer-btns{display:flex;gap:8px;justify-content:center;margin-top:12px}
+  .timer-btn{padding:8px 20px;border-radius:20px;border:1px solid var(--teal);background:transparent;color:var(--teal);font-size:12px;font-family:var(--font);cursor:pointer;transition:all .15s}
+  .timer-btn.primary{background:var(--study);border-color:var(--teal)}
+  .timer-btn:hover{opacity:.85}
+</style>
+</head>
+<body>
+<div id="stars"></div>
+<div id="root">
+  <div id="header">
+    <div style="display:flex;align-items:center;gap:10px">
+      <span style="font-size:24px">🌙</span>
+      <div>
+        <div style="font-size:19px;font-weight:700;color:#f8fafc;letter-spacing:.02em">نوم · Sleep Planner</div>
+        <div style="font-size:10px;color:var(--muted);letter-spacing:.07em;font-family:var(--mono)">AL-ARRAHMAAN · EINDHOVEN · JUNE 2026</div>
+      </div>
+      <div id="save-dot" style="margin-left:auto;width:6px;height:6px;border-radius:50%;background:var(--teal);opacity:0;transition:opacity .5s" title="Saved"></div>
+    </div>
+  </div>
+
+  <div id="install-banner">
+    <span>📲 Add to your home screen for quick access</span>
+    <button id="install-btn">Install App</button>
+  </div>
+
+  <div id="daypicker">
+    <div style="font-size:9px;color:var(--muted);margin-bottom:5px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.07em">June 2026 — tap a day</div>
+    <div id="daypicker-scroll"></div>
+  </div>
+
+  <div id="tabs">
+    <button class="tab active" data-tab="schedule" onclick="setTab('schedule')"><span class="tab-icon">🗓</span>Schedule</button>
+    <button class="tab" data-tab="eat" onclick="setTab('eat')"><span class="tab-icon">🍽</span>Eating</button>
+    <button class="tab" data-tab="study" onclick="setTab('study')"><span class="tab-icon">📚</span>Study</button>
+    <button class="tab" data-tab="settings" onclick="setTab('settings')"><span class="tab-icon">⚙️</span>Settings</button>
+  </div>
+
+  <div id="content"></div>
+
+  <div id="footer">
+    <div class="footer-grid">
+      <div class="footer-stat"><div class="fs-label">Bed</div><div class="fs-value" id="f-bed" style="color:#818cf8">--</div></div>
+      <div class="footer-stat"><div class="fs-label">Sleep</div><div class="fs-value" id="f-sleep">--</div></div>
+      <div class="footer-stat"><div class="fs-label">Wake (Fajr)</div><div class="fs-value" id="f-wake" style="color:var(--purple)">--</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Prayer times June 2026 (Al-Arrahmaan Eindhoven) ──────────────────────────
+const JUNE = {
+  1:["03:40","13:37","17:56","21:46","23:16"], 2:["03:40","13:37","17:57","21:47","23:17"],
+  3:["03:39","13:37","17:57","21:48","23:18"], 4:["03:39","13:38","17:57","21:49","23:19"],
+  5:["03:38","13:38","17:58","21:50","23:20"], 6:["03:39","13:38","17:58","21:51","23:21"],
+  7:["03:38","13:38","17:59","21:51","23:21"], 8:["03:38","13:38","17:59","21:52","23:22"],
+  9:["03:38","13:38","17:59","21:53","23:23"], 10:["03:38","13:39","18:00","21:54","23:24"],
+  11:["03:38","13:39","18:00","21:55","23:25"],12:["03:37","13:39","18:00","21:55","23:25"],
+  13:["03:38","13:39","18:01","21:56","23:26"],14:["03:38","13:40","18:01","21:56","23:26"],
+  15:["03:38","13:40","18:01","21:57","23:27"],16:["03:38","13:40","18:02","21:57","23:27"],
+  17:["03:38","13:40","18:02","21:58","23:28"],18:["03:38","13:40","18:02","21:58","23:28"],
+  19:["03:38","13:41","18:02","21:58","23:28"],20:["03:38","13:41","18:03","21:59","23:29"],
+  21:["03:38","13:41","18:03","21:59","23:29"],22:["03:38","13:41","18:03","21:59","23:29"],
+  23:["03:39","13:41","18:03","21:59","23:29"],24:["03:39","13:42","18:03","21:59","23:29"],
+  25:["03:40","13:42","18:03","21:59","23:29"],26:["03:40","13:42","18:03","21:59","23:29"],
+  27:["03:40","13:42","18:04","21:59","23:29"],28:["03:40","13:43","18:04","21:59","23:29"],
+  29:["03:41","13:43","18:04","21:59","23:29"],30:["03:41","13:43","18:04","21:58","23:28"],
+};
+const PNAMES  = ["Fajr","Dhuhr","Asr","Maghrib","Isha"];
+const PCOLORS = {Fajr:"#a78bfa",Dhuhr:"#fbbf24",Asr:"#fb923c",Maghrib:"#f472b6",Isha:"#60a5fa"};
+const PICONS  = {Fajr:"🌙",Dhuhr:"☀️",Asr:"🌤",Maghrib:"🌅",Isha:"✨"};
+
+// ── Time helpers ─────────────────────────────────────────────────────────────
+const hm  = t => { const[h,m]=t.split(":").map(Number); return h*60+m; };
+const mhm = n => { n=((Math.round(n)%1440)+1440)%1440; return `${String(Math.floor(n/60)).padStart(2,"0")}:${String(n%60).padStart(2,"0")}`; };
+const f12 = t => { if(!t||t==="--")return"--"; const[h,m]=t.split(":").map(Number); return `${h%12||12}:${String(m).padStart(2,"0")} ${h>=12?"PM":"AM"}`; };
+const dur = m => { m=Math.max(0,Math.round(m)); if(!m)return"0m"; const h=Math.floor(m/60),mn=m%60; return h&&mn?`${h}h ${mn}m`:h?`${h}h`:`${mn}m`; };
+
+// ── Default settings ─────────────────────────────────────────────────────────
+const DEF = {
+  selectedDay: Math.min(new Date().getDate(), 30),
+  mosquePrayers: ["Fajr","Isha"],
+  mosqueLeadMin: 20,
+  mosqueStayMin: 15,
+  iqama: {Fajr:20,Dhuhr:15,Asr:15,Maghrib:5,Isha:15},
+  quranMin: 30,
+  quranAfter: "Fajr",
+  studyMin: 90,
+  nightSleepTarget: 240,
+  morningRestTarget: 120,
+  napEnabled: true,
+  napMin: 25,
+  school: {enabled:true,start:"08:00",end:"14:30"},
+  // Eating
+  fastingToday: false,
+  meals: [],  // [{id,name,time}]
+  // Study tracker
+  studyLog: [],   // [{date,mins}]
+  studyTimerStart: null,
+  studyTimerRunning: false,
+  studyTimerAccum: 0,
+};
+
+// ── State (persisted in localStorage) ────────────────────────────────────────
+let S = {};
+function loadState() {
+  try {
+    const saved = localStorage.getItem('nowm_v3');
+    S = saved ? {...DEF,...JSON.parse(saved)} : {...DEF};
+    // Deep merge nested objects
+    S.iqama   = {...DEF.iqama,  ...(S.iqama||{})};
+    S.school  = {...DEF.school, ...(S.school||{})};
+    if (!Array.isArray(S.meals))    S.meals = [];
+    if (!Array.isArray(S.studyLog)) S.studyLog = [];
+  } catch(e) { S = {...DEF}; }
+}
+function saveState() {
+  try {
+    const toSave = {...S, studyTimerRunning:false, studyTimerStart:null};
+    localStorage.setItem('nowm_v3', JSON.stringify(toSave));
+    // Flash save dot
+    const dot = document.getElementById('save-dot');
+    if(dot){ dot.style.opacity='1'; setTimeout(()=>dot.style.opacity='0',800); }
+  } catch(e){}
+}
+function set(key,val,nosave) {
+  if(typeof key==='object') Object.assign(S,key);
+  else S[key]=val;
+  if(!nosave) { saveState(); render(); }
+}
+
+// ── Scheduling engine ────────────────────────────────────────────────────────
+function buildSchedule() {
+  const row = JUNE[S.selectedDay] || JUNE[3];
+  const adhan = {}; PNAMES.forEach((n,i) => adhan[n]=hm(row[i]));
+  const iqamaEnd = n => adhan[n] + S.iqama[n] + 15;
+  const pEnd     = n => iqamaEnd(n);
+
+  // Prayer+mosque blocks
+  const pBlocks = PNAMES.map(name => {
+    const atM = S.mosquePrayers.includes(name);
+    const s   = atM ? adhan[name]-S.mosqueLeadMin : adhan[name];
+    const e   = atM ? pEnd(name)+S.mosqueStayMin  : pEnd(name);
+    return {type:"prayer",name,label:name,atMosque:atM,s,e,dur:e-s,color:PCOLORS[name]};
+  });
+
+  // School
+  const sch = S.school;
+  const schBlock = sch.enabled
+    ? {type:"school",label:"School 🏫",s:hm(sch.start),e:hm(sch.end),dur:hm(sch.end)-hm(sch.start),color:"#34d399"}
+    : null;
+
+  // Quran (after chosen prayer's block end)
+  const qAnch = pBlocks.find(p=>p.name===S.quranAfter);
+  const qBlock = qAnch ? {type:"quran",label:"Quran 📖",s:qAnch.e,e:qAnch.e+S.quranMin,dur:S.quranMin,color:"#7c3aed"} : null;
+
+  // Meals (display only, not blocking)
+  const mealBlocks = (!S.fastingToday && S.meals.length)
+    ? S.meals.map(m=>({type:"meal",label:`${m.name} 🍽`,s:hm(m.time),e:hm(m.time)+30,dur:30,color:"#92400e",id:m.id}))
+    : [];
+
+  // All hard blocks sorted
+  const hard = [...pBlocks,...(schBlock?[schBlock]:[]),...(qBlock?[qBlock]:[])].sort((a,b)=>a.s-b.s);
+
+  // Merge for free window calc
+  const forbidden = [];
+  for(const b of hard) {
+    if(!forbidden.length||b.s>forbidden[forbidden.length-1].e) forbidden.push({s:b.s,e:b.e});
+    else forbidden[forbidden.length-1].e=Math.max(forbidden[forbidden.length-1].e,b.e);
+  }
+
+  // Night sleep: ISHA end → FAJR next day
+  const ishaE   = pBlocks.find(p=>p.name==="Isha").e;
+  const fajrA   = adhan["Fajr"];
+  const nxtFajr = fajrA+1440;
+  const nWin    = nxtFajr-ishaE;
+  const nAct    = Math.min(S.nightSleepTarget, nWin-5);
+  const nBed    = nxtFajr-nAct;
+  const nBedCk  = nBed%1440;
+
+  const nightBlock = {type:"sleep",label:"Night Sleep 💤",s:nBedCk,e:fajrA,dur:nAct,color:"#1e3a5f",crossMid:true};
+
+  // Morning rest: after Fajr block (and quran if after Fajr)
+  const mrStart = S.quranAfter==="Fajr"&&qBlock ? qBlock.e : pBlocks.find(p=>p.name==="Fajr").e;
+  const nxtHard = hard.find(b=>b.s>=mrStart&&(b.type!=="quran")&&!(b.type==="prayer"&&b.name==="Fajr"));
+  const mrWinE  = nxtHard ? nxtHard.s : hm(sch.start);
+  const mrWin   = mrWinE-mrStart;
+  const mrAct   = Math.min(S.morningRestTarget, Math.max(0,mrWin-10));
+  const mrBlock = mrAct>=15 ? {type:"sleep",label:"Morning Rest 🛌",s:mrStart,e:mrStart+mrAct,dur:mrAct,color:"#1e3a5f"} : null;
+
+  // Qailulah: Dhuhr end → Asr start (after school if overlaps)
+  let napBlock = null;
+  if(S.napEnabled) {
+    const dEnd  = pBlocks.find(p=>p.name==="Dhuhr").e;
+    const napA  = S.quranAfter==="Dhuhr"&&qBlock ? qBlock.e : dEnd;
+    const asrS  = pBlocks.find(p=>p.name==="Asr").s;
+    const napGS = sch.enabled ? Math.max(napA,hm(sch.end)) : napA;
+    const napWin = asrS - napGS;
+    if(napWin > S.napMin+10) {
+      napBlock = {type:"nap",label:"Qailulah Nap 😴",s:napGS+5,e:napGS+5+S.napMin,dur:S.napMin,color:"#1e3a5f"};
+    }
+  }
+
+  // Free windows (waking day = fajrA to ishaE)
+  const dayFree = [];
+  let cur=fajrA;
+  for(const f of forbidden) {
+    if(f.e<=fajrA) continue;
+    const gs=Math.max(cur,fajrA), ge=Math.min(f.s,ishaE);
+    if(ge>gs+9) dayFree.push({s:gs,e:ge});
+    cur=Math.max(cur,f.e);
+  }
+  if(cur<ishaE-9) dayFree.push({s:cur,e:ishaE});
+
+  // Subtract sleep/nap from free windows
+  const sleepNap = [...(mrBlock?[mrBlock]:[]),...(napBlock?[napBlock]:[])];
+  let studyWins = dayFree;
+  for(const sn of sleepNap) {
+    studyWins = studyWins.flatMap(w => {
+      if(sn.e<=w.s||sn.s>=w.e) return [w];
+      const p=[];
+      if(sn.s>w.s+9) p.push({s:w.s,e:sn.s});
+      if(sn.e<w.e-9) p.push({s:sn.e,e:w.e});
+      return p;
+    });
+  }
+
+  // Place study
+  const studyBlocks=[];
+  let left=S.studyMin;
+  for(const w of studyWins) {
+    if(left<=0) break;
+    const av=w.e-w.s-5; if(av<15) continue;
+    const ch=Math.min(left,av);
+    studyBlocks.push({type:"study",label:"Study 📚",s:w.s,e:w.s+ch,dur:ch,color:"#14532d"});
+    left-=ch;
+  }
+
+  // Total sleep
+  const totalSleep = nAct+(mrBlock?.dur||0)+(napBlock?.dur||0);
+
+  // Free time (excluding study+sleep)
+  const totalFree = dayFree.reduce((a,w)=>a+(w.e-w.s),0) - (S.studyMin-left) - (mrBlock?.dur||0) - (napBlock?.dur||0);
+
+  // Today's study done
+  const todayStr = `2026-06-${String(S.selectedDay).padStart(2,"0")}`;
+  const todayStudy = S.studyLog.filter(l=>l.date===todayStr).reduce((a,l)=>a+l.mins,0);
+
+  // All display blocks sorted
+  const all = [nightBlock,...(mrBlock?[mrBlock]:[]),...hard,...(napBlock?[napBlock]:[]),...studyBlocks,...mealBlocks];
+  const sorted = all.map(b=>({...b,_s:b.crossMid?b.s+1440:b.s})).sort((a,b)=>{
+    if(a.crossMid) return 1; if(b.crossMid) return -1; return a.s-b.s;
+  });
+
+  return {blocks:sorted,nightBed:mhm(nBedCk),fajrWake:mhm(fajrA),totalSleep,nAct,mrMin:mrBlock?.dur||0,napMin:napBlock?.dur||0,studyPlaced:S.studyMin-left,studyTarget:S.studyMin,freeMin:Math.max(0,totalFree),todayStudy,warnings:[
+    ...(nAct<180?["⚠️ Night window very short — increase Morning Rest target"]:[] ),
+    ...(left>0?[`⚠️ Only ${dur(S.studyMin-left)} of ${dur(S.studyMin)} study fits today`]:[]),
+  ]};
+}
+
+// ── Render ────────────────────────────────────────────────────────────────────
+let currentTab = 'schedule';
+function setTab(t) {
+  currentTab=t;
+  document.querySelectorAll('.tab').forEach(el=>el.classList.toggle('active',el.dataset.tab===t));
+  render();
+}
+
+function render() {
+  const sch = buildSchedule();
+  // Footer
+  const sc = sch.totalSleep;
+  const scColor = sc>=420?"#4ade80":sc>=300?"#fbbf24":"#f87171";
+  document.getElementById('f-bed').textContent  = f12(sch.nightBed);
+  document.getElementById('f-sleep').textContent = dur(sc);
+  document.getElementById('f-sleep').style.color  = scColor;
+  document.getElementById('f-wake').textContent  = f12(sch.fajrWake);
+
+  const c = document.getElementById('content');
+  if(currentTab==='schedule') c.innerHTML = renderSchedule(sch);
+  else if(currentTab==='eat')  c.innerHTML = renderEat();
+  else if(currentTab==='study') c.innerHTML = renderStudy(sch);
+  else if(currentTab==='settings') c.innerHTML = renderSettings();
+
+  // Bind events after render
+  bindEvents();
+}
+
+// ── Tab: Schedule ─────────────────────────────────────────────────────────────
+function renderSchedule(sch) {
+  const sc=sch.totalSleep, scC=sc>=420?"var(--green)":sc>=300?"var(--gold)":"#f87171", scL=sc>=420?"Great":sc>=300?"OK":"Short";
+  const row = JUNE[S.selectedDay]||JUNE[3];
+
+  // 24h bar
+  const segs=Array.from({length:144},(_,i)=>{
+    const m=i*10;
+    const b=sch.blocks.find(b=>{
+      if(b.crossMid){for(let o=0;o<b.dur;o++){if(((b.s+o)%1440)===m)return true;}return false;}
+      return b.s<=m&&b.e>m;
+    });
+    return b?b.color:"#0a1628";
+  });
+
+  const barHTML = `<div class="timebar">${segs.map(c=>`<div class="timebar-seg" style="background:${c}"></div>`).join('')}</div>`;
+
+  // Prayer time pills
+  const pillsHTML = PNAMES.map((n,i)=>`
+    <div style="background:var(--bg3);border-radius:8px;padding:7px 9px;border-left:3px solid ${PCOLORS[n]}">
+      <div style="font-size:9px;color:var(--muted);font-family:var(--mono)">${PICONS[n]} ${n}</div>
+      <div style="font-size:13px;font-weight:700;color:${PCOLORS[n]};font-family:var(--mono)">${f12(row[i])}</div>
+    </div>`).join('');
+
+  const warnHTML = sch.warnings.map(w=>`<div class="warning">${w}</div>`).join('');
+
+  const blocksHTML = sch.blocks.map(b=>blockRowHTML(b)).join('');
+
+  return `
+  <div class="stat-row">
+    <div class="stat-card" style="border:1px solid ${scC}22"><div class="sl">Sleep</div><div class="sv" style="color:${scC}">${dur(sc)}</div><div class="ss">${scL}</div></div>
+    <div class="stat-card" style="border:1px solid ${sch.studyPlaced>=sch.studyTarget?"var(--teal)":"var(--gold)"}22"><div class="sl">Study</div><div class="sv" style="color:${sch.studyPlaced>=sch.studyTarget?"var(--teal)":"var(--gold)"}">${dur(sch.studyPlaced)}</div><div class="ss">of ${dur(sch.studyTarget)}</div></div>
+    <div class="stat-card" style="border:1px solid #60a5fa22"><div class="sl">Free</div><div class="sv" style="color:var(--blue)">${dur(sch.freeMin)}</div><div class="ss">leisure</div></div>
+  </div>
+
+  <div class="card" style="border-color:#1e3a5f55">
+    <div class="section-label">Sleep Breakdown</div>
+    <div class="sleep-row"><span class="sleep-row-label">🌙 Night (Isha → Fajr)</span><span class="sleep-row-val">${dur(sch.nAct)}</span></div>
+    ${sch.mrMin?`<div class="sleep-row"><span class="sleep-row-label">🛌 Morning rest (after Fajr)</span><span class="sleep-row-val">${dur(sch.mrMin)}</span></div>`:''}
+    ${sch.napMin?`<div class="sleep-row"><span class="sleep-row-label">😴 Qailulah nap (after Dhuhr)</span><span class="sleep-row-val">${dur(sch.napMin)}</span></div>`:''}
+    <hr class="sleep-divider"/>
+    <div class="sleep-row"><span style="font-size:12px;color:#94a3b8;font-weight:700">Total</span><span style="font-size:12px;font-weight:700;color:${scC};font-family:var(--mono)">${dur(sc)}</span></div>
+  </div>
+
+  <div class="card">
+    <div class="section-label">24h Overview</div>
+    ${barHTML}
+    <div class="timebar-labels"><span>0</span><span>3</span><span>6</span><span>9</span><span>12</span><span>15</span><span>18</span><span>21</span><span>24</span></div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#1e3a5f"></div>Sleep</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#7c3aed"></div>Quran</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#14532d"></div>Study</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#134e30"></div>School</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#92400e"></div>Meals</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-label">Prayer Times — June ${S.selectedDay}</div>
+    <div class="row-3" style="gap:6px">${pillsHTML}</div>
+  </div>
+
+  ${warnHTML}
+  <div class="section-label" style="margin-top:4px">Full Timeline</div>
+  ${blocksHTML}`;
+}
+
+function blockRowHTML(b) {
+  const icons={prayer:PICONS[b.name]||"🕌",sleep:"💤",nap:"😴",quran:"📖",study:"📚",school:"🏫",meal:"🍽"};
+  const icon = b.label?.includes("Morning")?"🛌":icons[b.type]||"📌";
+  const s=f12(mhm(b.s)), e=f12(mhm(b.e)), d=dur(b.dur||(b.e-b.s));
+  return `<div class="block-row" style="border-left-color:${b.color||"var(--border2)"}">
+    <span class="block-icon">${icon}</span>
+    <div class="block-info">
+      <div class="block-label">${b.label}${b.atMosque?'<span class="badge">Mosque</span>':''}</div>
+      <div class="block-sub">${s} → ${e}</div>
+    </div>
+    <div class="block-dur">${d}</div>
+  </div>`;
+}
+
+// ── Tab: Eating ───────────────────────────────────────────────────────────────
+function renderEat() {
+  const todayStr=`2026-06-${String(S.selectedDay).padStart(2,"0")}`;
+  const row=JUNE[S.selectedDay]||JUNE[3];
+  const maghribTime = f12(row[3]);
+  const fajrTime    = f12(row[0]);
+
+  const fastBanner = S.fastingToday
+    ? `<div class="fasting-banner">
+        <span style="font-size:20px">🌙</span>
+        <div><div style="font-size:13px;font-weight:700;color:#fbbf24">Fasting today</div>
+        <div style="font-size:11px;color:#a3a3a3">Iftar at Maghrib: ${maghribTime} · Suhoor before Fajr: ${fajrTime}</div></div>
+       </div>`
+    : '';
+
+  const mealsHTML = !S.fastingToday && S.meals.length
+    ? S.meals.sort((a,b)=>hm(a.time)-hm(b.time)).map(m=>`
+        <div class="meal-block">
+          <span style="font-size:18px">${mealIcon(m.name)}</span>
+          <div style="flex:1">
+            <div style="font-size:13px;font-weight:600;color:var(--text)">${m.name}</div>
+            <div style="font-size:11px;color:var(--muted);font-family:var(--mono)">${f12(m.time)}</div>
+          </div>
+          <button class="meal-del" onclick="deleteMeal('${m.id}')">×</button>
+        </div>`).join('')
+    : (!S.fastingToday ? `<div style="font-size:12px;color:var(--muted);padding:10px 0">No meals added yet</div>` : '');
+
+  return `
+  <div class="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <div class="card-title" style="margin:0">🍽 Eating Plan</div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span style="font-size:11px;color:var(--muted)">Fasting</span>
+        <div class="toggle" id="fast-toggle" style="background:${S.fastingToday?"var(--gold)":"var(--border2)"}" onclick="toggleFasting()">
+          <div class="toggle-knob" style="left:${S.fastingToday?18:2}px"></div>
+        </div>
+      </div>
+    </div>
+    ${fastBanner}
+    ${mealsHTML}
+  </div>
+
+  ${!S.fastingToday ? `
+  <div class="card">
+    <div class="card-title">➕ Add Meal</div>
+    <div class="input-group">
+      <label class="input-label">Meal name</label>
+      <input type="text" id="meal-name" placeholder="Breakfast, Lunch, Dinner…" style="width:100%"/>
+    </div>
+    <div class="row-2">
+      <div class="input-group">
+        <label class="input-label">Time</label>
+        <input type="time" id="meal-time" value="12:00"/>
+      </div>
+      <div style="display:flex;align-items:flex-end;padding-bottom:10px">
+        <button onclick="addMeal()" style="width:100%;padding:9px;border-radius:8px;border:1px solid var(--teal);background:var(--study);color:var(--teal);font-size:13px;font-family:var(--font);cursor:pointer">Add</button>
+      </div>
+    </div>
+  </div>
+  <div class="card" style="background:var(--bg2)">
+    <div class="section-label">Quick meal presets</div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px">
+      ${["Suhoor","Breakfast","Lunch","Dinner","Iftar","Snack"].map(n=>`<button onclick="quickMeal('${n}')" style="padding:6px 12px;border-radius:20px;border:1px solid var(--border2);background:var(--bg3);color:var(--muted);font-size:11px;font-family:var(--font);cursor:pointer">${mealIcon(n)} ${n}</button>`).join('')}
+    </div>
+  </div>` : ''}
+
+  <div class="card" style="font-size:12px;color:var(--muted);line-height:1.7">
+    💡 Meals appear on the 24h bar and timeline. Toggle Fasting to hide meals and show Iftar/Suhoor times.
+  </div>`;
+}
+
+function mealIcon(n) {
+  const m=n.toLowerCase();
+  if(m.includes("suhoor"))return"🌙";
+  if(m.includes("iftar"))return"🌅";
+  if(m.includes("break"))return"🥐";
+  if(m.includes("lunch"))return"🥗";
+  if(m.includes("dinner"))return"🍲";
+  if(m.includes("snack"))return"🍎";
+  return"🍽";
+}
+
+// ── Tab: Study ────────────────────────────────────────────────────────────────
+let timerInterval = null;
+function renderStudy(sch) {
+  const todayStr=`2026-06-${String(S.selectedDay).padStart(2,"0")}`;
+  const todayDone = S.studyLog.filter(l=>l.date===todayStr).reduce((a,l)=>a+l.mins,0);
+  const pct = Math.min(100,Math.round(todayDone/S.studyMin*100));
+  const remaining = Math.max(0, S.studyMin - todayDone);
+
+  // Timer display
+  const elapsed = S.studyTimerRunning
+    ? Math.floor((Date.now()-S.studyTimerStart)/1000)+S.studyTimerAccum
+    : S.studyTimerAccum;
+  const timerMins=Math.floor(elapsed/60), timerSecs=elapsed%60;
+  const timerStr=`${String(timerMins).padStart(2,"0")}:${String(timerSecs).padStart(2,"0")}`;
+
+  // Study windows
+  const studyBlocks = sch.blocks.filter(b=>b.type==="study");
+  const nextBlock   = studyBlocks.find(b=>b.s>=(new Date().getHours()*60+new Date().getMinutes()));
+
+  const logHTML = S.studyLog.slice(-7).reverse().map(l=>`
+    <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border)">
+      <span style="font-size:12px;color:var(--muted)">${l.date.slice(5)}</span>
+      <span style="font-size:12px;color:var(--teal);font-family:var(--mono)">${dur(l.mins)}</span>
+    </div>`).join('') || `<div style="font-size:12px;color:var(--muted);padding:8px 0">No study logged yet</div>`;
+
+  return `
+  <div class="study-timer">
+    <div style="font-size:10px;color:var(--muted);font-family:var(--mono);text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px">Study Timer</div>
+    <div class="timer-display" id="timer-display">${timerStr}</div>
+    <div class="timer-sub">${S.studyTimerRunning?"Studying now…":"Tap Start when you begin"}</div>
+    <div class="timer-btns">
+      <button class="timer-btn primary" onclick="timerToggle()">${S.studyTimerRunning?"⏸ Pause":"▶ Start"}</button>
+      <button class="timer-btn" onclick="timerLog()" ${elapsed<30?"disabled style='opacity:.4'":""}>✓ Log ${dur(Math.round(elapsed/60))}</button>
+      <button class="timer-btn" onclick="timerReset()" ${elapsed===0?"disabled style='opacity:.4'":""}>↺ Reset</button>
+    </div>
+  </div>
+
+  <div class="card" style="border-color:${pct>=100?"var(--teal)22":"var(--border)"}">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
+      <div>
+        <div class="section-label">Today's Progress</div>
+        <div style="font-size:22px;font-weight:700;color:${pct>=100?"var(--teal)":"var(--gold)"};font-family:var(--mono)">${dur(todayDone)}</div>
+        <div style="font-size:11px;color:var(--muted)">of ${dur(S.studyMin)} target</div>
+      </div>
+      <div style="text-align:right">
+        <div style="font-size:28px;font-weight:700;font-family:var(--mono);color:${pct>=100?"var(--teal)":"var(--text)"}">${pct}%</div>
+        ${remaining>0?`<div style="font-size:11px;color:var(--muted)">${dur(remaining)} remaining</div>`:`<div style="font-size:11px;color:var(--teal)">✓ Done!</div>`}
+      </div>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" style="width:${pct}%;background:${pct>=100?"var(--teal)":"var(--purple)"}"></div></div>
+  </div>
+
+  ${studyBlocks.length ? `
+  <div class="card">
+    <div class="section-label">Planned Study Slots Today</div>
+    ${studyBlocks.map(b=>`
+      <div style="display:flex;align-items:center;gap:9px;padding:7px 0;border-bottom:1px solid var(--border)">
+        <span style="font-size:13px">📚</span>
+        <div style="flex:1;font-size:12px;color:var(--text)">${f12(mhm(b.s))} → ${f12(mhm(b.e))}</div>
+        <div style="font-size:11px;color:var(--muted);font-family:var(--mono)">${dur(b.dur)}</div>
+      </div>`).join('')}
+  </div>` : ''}
+
+  <div class="card">
+    <div class="section-label">Recent Study Log (last 7 days)</div>
+    ${logHTML}
+    ${S.studyLog.length?`<button onclick="clearLog()" style="margin-top:10px;padding:5px 12px;border-radius:20px;border:1px solid var(--border2);background:none;color:var(--muted);font-size:11px;font-family:var(--font);cursor:pointer">Clear log</button>`:''}
+  </div>`;
+}
+
+// ── Tab: Settings ─────────────────────────────────────────────────────────────
+function renderSettings() {
+  const sldr=(lbl,key,min,max,step,unit,sub)=>`
+    <div style="margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+        <span style="font-size:11px;color:#94a3b8">${lbl}</span>
+        <span style="font-size:11px;font-weight:700;color:#c7d2fe;font-family:var(--mono)">${sub||S[key]+unit}</span>
+      </div>
+      <input type="range" min="${min}" max="${max}" step="${step}" value="${S[key]}" oninput="set('${key}',+this.value)" style="width:100%;accent-color:var(--purple-d)"/>
+    </div>`;
+
+  const iqSldr=(name)=>`
+    <div style="margin-bottom:8px">
+      <div style="display:flex;justify-content:space-between;margin-bottom:3px">
+        <span style="font-size:11px;color:#94a3b8">${PICONS[name]} ${name}</span>
+        <span style="font-size:11px;font-weight:700;color:#c7d2fe;font-family:var(--mono)">${S.iqama[name]}min</span>
+      </div>
+      <input type="range" min="5" max="30" step="5" value="${S.iqama[name]}" oninput="S.iqama['${name}']=+this.value;saveState();render()" style="width:100%;accent-color:var(--purple-d)"/>
+    </div>`;
+
+  const mosqueChips = PNAMES.map(n=>`
+    <button class="prayer-chip ${S.mosquePrayers.includes(n)?'active':''}" style="${S.mosquePrayers.includes(n)?`border-color:${PCOLORS[n]};background:${PCOLORS[n]}22;color:${PCOLORS[n]}`:''}" onclick="toggleMosque('${n}')">${PICONS[n]} ${n}</button>`).join('');
+
+  const quranChips = PNAMES.map(n=>`
+    <button class="prayer-chip ${S.quranAfter===n?'active':''}" style="${S.quranAfter===n?`border-color:${PCOLORS[n]};background:${PCOLORS[n]}22;color:${PCOLORS[n]}`:''}" onclick="set('quranAfter','${n}')">${PICONS[n]} ${n}</button>`).join('');
+
+  return `
+  <div class="card" style="border-color:#a78bfa18">
+    <div class="card-title" style="color:var(--purple)">🕌 Mosque Travel</div>
+    ${sldr("Leave before adhan","mosqueLeadMin",5,45,5,"min")}
+    ${sldr("Stay after prayer","mosqueStayMin",0,60,5,"min")}
+    <div class="section-label" style="margin-top:8px">Attend mosque for</div>
+    <div style="display:flex;flex-wrap:wrap;gap:5px">${mosqueChips}</div>
+  </div>
+
+  <div class="card" style="border-color:#fbbf2418">
+    <div class="card-title" style="color:var(--gold)">⏱ Iqama Offsets (min after adhan)</div>
+    ${PNAMES.map(iqSldr).join('')}
+  </div>
+
+  <div class="card" style="border-color:#c4b5fd18">
+    <div class="card-title" style="color:#c4b5fd">📖 Quran</div>
+    ${sldr("Reading time","quranMin",10,120,5,"min")}
+    <div class="section-label" style="margin-top:6px">Read after which prayer?</div>
+    <div style="display:flex;flex-wrap:wrap;gap:5px">${quranChips}</div>
+  </div>
+
+  <div class="card" style="border-color:#34d39918">
+    <div class="card-title" style="color:var(--teal)">📚 Study</div>
+    ${sldr("Daily target","studyMin",30,300,15,"min",dur(S.studyMin))}
+  </div>
+
+  <div class="card" style="border-color:#60a5fa18">
+    <div class="card-title" style="color:var(--blue)">💤 Sleep</div>
+    ${sldr("🌙 Night target (Isha→Fajr)","nightSleepTarget",60,300,15,"min",dur(S.nightSleepTarget))}
+    ${sldr("🛌 Morning rest target (after Fajr)","morningRestTarget",0,240,15,"min",dur(S.morningRestTarget))}
+    <p style="font-size:11px;color:var(--dim);margin:4px 0 12px;line-height:1.5">ℹ️ NL summer Isha→Fajr is ~4h. Use Morning Rest to reach your total sleep goal.</p>
+    <div style="display:flex;align-items:center;justify-content:space-between;padding-top:8px;border-top:1px solid var(--border)">
+      <div><div style="font-size:13px;color:#94a3b8">😴 Qailulah Nap (Sunnah)</div><div style="font-size:10px;color:var(--muted)">After Dhuhr — skipped if school runs late</div></div>
+      <div class="toggle" style="background:${S.napEnabled?"var(--blue)":"var(--border2)"}" onclick="set('napEnabled',!S.napEnabled)">
+        <div class="toggle-knob" style="left:${S.napEnabled?18:2}px"></div>
+      </div>
+    </div>
+    ${S.napEnabled?sldr("Nap duration","napMin",10,60,5,"min"):''}
+  </div>
+
+  <div class="card" style="border-color:#34d39918">
+    <div class="card-title" style="color:var(--teal)">🏫 School</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <span style="font-size:13px;color:#94a3b8">School enabled</span>
+      <div class="toggle" style="background:${S.school.enabled?"var(--teal)":"var(--border2)"}" onclick="S.school.enabled=!S.school.enabled;saveState();render()">
+        <div class="toggle-knob" style="left:${S.school.enabled?18:2}px"></div>
+      </div>
+    </div>
+    <div class="row-2">
+      <div class="input-group"><label class="input-label">Start</label><input type="time" value="${S.school.start}" oninput="S.school.start=this.value;saveState();render()"/></div>
+      <div class="input-group"><label class="input-label">End</label><input type="time" value="${S.school.end}" oninput="S.school.end=this.value;saveState();render()"/></div>
+    </div>
+  </div>
+
+  <div class="card" style="background:var(--bg2)">
+    <div class="card-title">💾 Data</div>
+    <button onclick="resetAll()" style="padding:8px 16px;border-radius:20px;border:1px solid #f8717155;background:#450a0a33;color:#fca5a5;font-size:12px;font-family:var(--font);cursor:pointer">Reset all settings to defaults</button>
+  </div>`;
+}
+
+// ── Event handlers ────────────────────────────────────────────────────────────
+function bindEvents() {
+  // Day picker
+  const dp = document.getElementById('daypicker-scroll');
+  if(dp && !dp.dataset.built) {
+    dp.dataset.built="1";
+    for(let d=1;d<=30;d++) {
+      const btn=document.createElement('button');
+      btn.className='day-btn'+(d===S.selectedDay?' active':'');
+      btn.textContent=d;
+      btn.onclick=()=>{ set('selectedDay',d); renderDayPicker(); };
+      dp.appendChild(btn);
+    }
+    // Scroll selected into view
+    setTimeout(()=>{
+      const active=dp.querySelector('.day-btn.active');
+      if(active) active.scrollIntoView({inline:'center',behavior:'smooth'});
+    },100);
+  }
+}
+
+function renderDayPicker() {
+  document.querySelectorAll('.day-btn').forEach(btn=>{
+    btn.classList.toggle('active',+btn.textContent===S.selectedDay);
+  });
+}
+
+function toggleMosque(name) {
+  if(S.mosquePrayers.includes(name)) S.mosquePrayers=S.mosquePrayers.filter(x=>x!==name);
+  else S.mosquePrayers=[...S.mosquePrayers,name];
+  saveState(); render();
+}
+function toggleFasting() {
+  set('fastingToday',!S.fastingToday);
+}
+function addMeal() {
+  const name=(document.getElementById('meal-name')?.value||'').trim();
+  const time=document.getElementById('meal-time')?.value||'12:00';
+  if(!name) return;
+  S.meals=[...S.meals,{id:Date.now()+'',name,time}];
+  saveState(); render();
+}
+function quickMeal(name) {
+  const defaults={Suhoor:"03:00",Breakfast:"07:30",Lunch:"12:30",Dinner:"18:30",Iftar:"21:00",Snack:"15:30"};
+  S.meals=[...S.meals,{id:Date.now()+'',name,time:defaults[name]||"12:00"}];
+  saveState(); render();
+}
+function deleteMeal(id) {
+  S.meals=S.meals.filter(m=>m.id!==id);
+  saveState(); render();
+}
+function timerToggle() {
+  if(S.studyTimerRunning) {
+    const elapsed=Math.floor((Date.now()-S.studyTimerStart)/1000);
+    S.studyTimerAccum+=elapsed;
+    S.studyTimerRunning=false;
+    S.studyTimerStart=null;
+    clearInterval(timerInterval); timerInterval=null;
+  } else {
+    S.studyTimerStart=Date.now();
+    S.studyTimerRunning=true;
+    timerInterval=setInterval(()=>{
+      const el=document.getElementById('timer-display');
+      if(!el){clearInterval(timerInterval);return;}
+      const t=Math.floor((Date.now()-S.studyTimerStart)/1000)+S.studyTimerAccum;
+      el.textContent=`${String(Math.floor(t/60)).padStart(2,"0")}:${String(t%60).padStart(2,"0")}`;
+    },1000);
+  }
+  saveState(); render();
+}
+function timerLog() {
+  const elapsed=S.studyTimerRunning
+    ? Math.floor((Date.now()-S.studyTimerStart)/1000)+S.studyTimerAccum
+    : S.studyTimerAccum;
+  const mins=Math.round(elapsed/60);
+  if(mins<1) return;
+  const todayStr=`2026-06-${String(S.selectedDay).padStart(2,"0")}`;
+  // Add to today's log
+  const existing=S.studyLog.find(l=>l.date===todayStr);
+  if(existing) existing.mins+=mins;
+  else S.studyLog.push({date:todayStr,mins});
+  // Reset timer
+  S.studyTimerRunning=false; S.studyTimerStart=null; S.studyTimerAccum=0;
+  clearInterval(timerInterval); timerInterval=null;
+  saveState(); render();
+}
+function timerReset() {
+  S.studyTimerRunning=false; S.studyTimerStart=null; S.studyTimerAccum=0;
+  clearInterval(timerInterval); timerInterval=null;
+  saveState(); render();
+}
+function clearLog() {
+  S.studyLog=[]; saveState(); render();
+}
+function resetAll() {
+  if(confirm("Reset all settings to defaults?")) {
+    localStorage.removeItem('nowm_v3');
+    loadState(); render();
+  }
+}
+
+// ── PWA install ──────────────────────────────────────────────────────────────
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  const banner = document.getElementById('install-banner');
+  if(banner) banner.classList.add('show');
+});
+document.getElementById('install-btn')?.addEventListener('click', async () => {
+  if(!deferredPrompt) {
+    alert("To install:\n📱 iPhone: tap Share → Add to Home Screen\n🤖 Android: tap ⋮ menu → Add to Home Screen");
+    return;
+  }
+  deferredPrompt.prompt();
+  const {outcome} = await deferredPrompt.userChoice;
+  if(outcome==='accepted') document.getElementById('install-banner')?.classList.remove('show');
+  deferredPrompt=null;
+});
+
+// ── Service worker ────────────────────────────────────────────────────────────
+if('serviceWorker' in navigator) {
+  window.addEventListener('load', ()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+
+// ── Stars background ──────────────────────────────────────────────────────────
+(function(){
+  const c=document.getElementById('stars');
+  for(let i=0;i<35;i++){
+    const s=document.createElement('div');
+    s.className='star';
+    s.style.cssText=`left:${Math.random()*100}%;top:${Math.random()*100}%;width:${Math.random()*1.5+0.3}px;height:${Math.random()*1.5+0.3}px;--d:${2+Math.random()*4}s;animation-delay:${Math.random()*4}s`;
+    c.appendChild(s);
+  }
+})();
+
+// ── Boot ─────────────────────────────────────────────────────────────────────
+loadState();
+render();
+</script>
+</body>
+</html>
